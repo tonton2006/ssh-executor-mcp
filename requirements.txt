@@ -1,0 +1,21 @@
+# FastMCP and FastAPI dependencies
+fastmcp>=2.3.0
+uvicorn[standard]>=0.30.0
+
+# SSH client library
+paramiko>=3.4.0
+
+# Configuration and environment management
+python-dotenv>=1.0.0
+pydantic>=2.8.0
+pydantic-settings>=2.4.0
+
+# Testing dependencies
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+pytest-cov>=5.0.0
+
+# Development dependencies
+black>=24.0.0
+ruff>=0.5.0
+mypy>=1.11.0
