@@ -33,7 +33,7 @@ async def ssh_get_system_info(
         System information including OS, kernel, CPU, memory, disk
     """
     # Build a comprehensive system info command
-    command = """
+    command = r"""
     echo "=== OS INFO ==="
     cat /etc/os-release 2>/dev/null || echo "N/A"
     echo ""
