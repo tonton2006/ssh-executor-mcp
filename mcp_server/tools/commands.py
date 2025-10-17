@@ -9,7 +9,8 @@ import paramiko
 
 from ..config import settings
 from ..utils.logger import get_logger
-from ..utils.ssh_client import create_ssh_client, execute_command
+from ..utils.ssh_client import create_ssh_client, create_ssh_client_with_oslogin, execute_command
+from ..utils.oslogin_client import OSLoginClient
 
 logger = get_logger(__name__)
 
@@ -21,7 +22,9 @@ async def ssh_execute(
     private_key_path: str | None = None,
     password: str | None = None,
     port: int | None = None,
-    timeout: int | None = None
+    timeout: int | None = None,
+    use_os_login: bool = False,
+    project_id: str | None = None
 ) -> Dict[str, Any]:
     """
     Execute a command on a remote host via SSH.
@@ -29,24 +32,38 @@ async def ssh_execute(
     Args:
         host: Hostname or IP address
         command: Command to execute
-        username: SSH username (optional if SSH_DEFAULT_USER is set)
-        private_key_path: Path to SSH private key (optional if SSH_DEFAULT_KEY_PATH is set)
-        password: SSH password (alternative to private_key_path)
+        username: SSH username (optional if SSH_DEFAULT_USER is set or use_os_login=True)
+        private_key_path: Path to SSH private key (optional if SSH_DEFAULT_KEY_PATH is set or use_os_login=True)
+        password: SSH password (alternative to private_key_path, ignored if use_os_login=True)
         port: SSH port (defaults to 22)
         timeout: Command timeout in seconds
+        use_os_login: Use Google Cloud OS Login for IAM-based authentication (defaults to False)
+        project_id: GCP project ID (only used when use_os_login=True)
 
     Returns:
         Dictionary containing stdout, stderr, exit_code, and status
     """
     client = None
+    temp_dir = None
+
     try:
-        client = create_ssh_client(
-            host=host,
-            username=username,
-            private_key_path=private_key_path,
-            password=password,
-            port=port
-        )
+        if use_os_login:
+            # Use OS Login for authentication
+            logger.info(f"Using OS Login to connect to {host}")
+            client, temp_dir = create_ssh_client_with_oslogin(
+                host=host,
+                port=port,
+                project_id=project_id
+            )
+        else:
+            # Use traditional SSH key or password authentication
+            client = create_ssh_client(
+                host=host,
+                username=username,
+                private_key_path=private_key_path,
+                password=password,
+                port=port
+            )
 
         result = execute_command(client, command, timeout)
 
@@ -56,7 +73,8 @@ async def ssh_execute(
             "command": command,
             "stdout": result["stdout"],
             "stderr": result["stderr"],
-            "exit_code": result["exit_code"]
+            "exit_code": result["exit_code"],
+            "auth_method": "OS Login (IAM-based)" if use_os_login else "SSH key/password"
         }
 
     except Exception as e:
@@ -66,12 +84,16 @@ async def ssh_execute(
             "host": host,
             "command": command,
             "error": str(e),
-            "message": f"Failed to execute command: {str(e)}"
+            "message": f"Failed to execute command: {str(e)}",
+            "auth_method": "OS Login (IAM-based)" if use_os_login else "SSH key/password"
         }
     finally:
         if client:
             client.close()
             logger.debug(f"Closed SSH connection to {host}")
+        if temp_dir:
+            OSLoginClient.cleanup_ssh_keys(temp_dir)
+            logger.debug("Cleaned up OS Login temporary keys")
 
 
 async def ssh_install_package(
@@ -81,7 +103,9 @@ async def ssh_install_package(
     username: str | None = None,
     private_key_path: str | None = None,
     password: str | None = None,
-    port: int | None = None
+    port: int | None = None,
+    use_os_login: bool = False,
+    project_id: str | None = None
 ) -> Dict[str, Any]:
     """
     Install packages on a remote host using the specified package manager.
@@ -90,10 +114,12 @@ async def ssh_install_package(
         host: Hostname or IP address
         packages: List of package names to install
         package_manager: Package manager to use (apt, yum, dnf, pip, npm)
-        username: SSH username
-        private_key_path: Path to SSH private key
+        username: SSH username (optional if use_os_login=True)
+        private_key_path: Path to SSH private key (optional if use_os_login=True)
         password: SSH password
         port: SSH port
+        use_os_login: Use Google Cloud OS Login for IAM-based authentication
+        project_id: GCP project ID (only used when use_os_login=True)
 
     Returns:
         Installation result with status and output
@@ -128,7 +154,9 @@ async def ssh_install_package(
         username=username,
         private_key_path=private_key_path,
         password=password,
-        port=port
+        port=port,
+        use_os_login=use_os_login,
+        project_id=project_id
     )
 
 
@@ -139,7 +167,9 @@ async def ssh_run_script(
     username: str | None = None,
     private_key_path: str | None = None,
     password: str | None = None,
-    port: int | None = None
+    port: int | None = None,
+    use_os_login: bool = False,
+    project_id: str | None = None
 ) -> Dict[str, Any]:
     """
     Run a script on a remote host via SSH.
@@ -148,10 +178,12 @@ async def ssh_run_script(
         host: Hostname or IP address
         script_content: Content of the script to run
         interpreter: Script interpreter (bash, python, python3, sh)
-        username: SSH username
-        private_key_path: Path to SSH private key
+        username: SSH username (optional if use_os_login=True)
+        private_key_path: Path to SSH private key (optional if use_os_login=True)
         password: SSH password
         port: SSH port
+        use_os_login: Use Google Cloud OS Login for IAM-based authentication
+        project_id: GCP project ID (only used when use_os_login=True)
 
     Returns:
         Script execution result
@@ -168,5 +200,7 @@ async def ssh_run_script(
         username=username,
         private_key_path=private_key_path,
         password=password,
-        port=port
+        port=port,
+        use_os_login=use_os_login,
+        project_id=project_id
     )

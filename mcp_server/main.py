@@ -39,22 +39,37 @@ async def ssh_execute(
     private_key_path: str | None = None,
     password: str | None = None,
     port: int | None = None,
-    timeout: int | None = None
+    timeout: int | None = None,
+    use_os_login: bool = True,
+    project_id: str | None = None
 ):
     """
     Execute a command on a remote host via SSH.
 
+    SSH Authentication Methods:
+    1. OS Login (RECOMMENDED - default): IAM-based authentication using temporary SSH keys.
+       - Set use_os_login=True (default)
+       - No SSH keys or passwords needed from user
+       - Service account automatically gets temporary credentials via OS Login API
+       - Requires VM to have OS Login enabled and proper IAM permissions
+
+    2. SSH Key/Password (Legacy): Traditional SSH authentication.
+       - Set use_os_login=False
+       - Provide username + private_key_path OR username + password
+
     Args:
         host: Hostname or IP address of the remote server
         command: Shell command to execute
-        username: SSH username (optional if SSH_DEFAULT_USER env var is set)
-        private_key_path: Path to SSH private key file (optional if SSH_DEFAULT_KEY_PATH is set)
-        password: SSH password (alternative to private key authentication)
+        username: SSH username (only used if use_os_login=False)
+        private_key_path: Path to SSH private key file (only used if use_os_login=False)
+        password: SSH password (only used if use_os_login=False)
         port: SSH port number (defaults to 22)
         timeout: Command execution timeout in seconds (defaults to 300)
+        use_os_login: Use Google Cloud OS Login for authentication (defaults to True)
+        project_id: GCP project ID (optional, auto-detected if not provided)
 
     Returns:
-        Execution result with stdout, stderr, exit code, and status
+        Execution result with stdout, stderr, exit code, status, and auth method
     """
     return await commands.ssh_execute(
         host=host,
@@ -63,7 +78,9 @@ async def ssh_execute(
         private_key_path=private_key_path,
         password=password,
         port=port,
-        timeout=timeout
+        timeout=timeout,
+        use_os_login=use_os_login,
+        project_id=project_id
     )
 
 
@@ -75,19 +92,26 @@ async def ssh_install_package(
     username: str | None = None,
     private_key_path: str | None = None,
     password: str | None = None,
-    port: int | None = None
+    port: int | None = None,
+    use_os_login: bool = True,
+    project_id: str | None = None
 ):
     """
     Install packages on a remote host using the specified package manager.
+
+    Uses Google Cloud OS Login by default for IAM-based authentication.
+    Set use_os_login=False to use traditional SSH key/password authentication.
 
     Args:
         host: Hostname or IP address
         packages: List of package names to install (e.g., ["git", "python3-pip"])
         package_manager: Package manager to use - supported: apt, yum, dnf, pip, pip3, npm, brew
-        username: SSH username
-        private_key_path: Path to SSH private key
-        password: SSH password
+        username: SSH username (only used if use_os_login=False)
+        private_key_path: Path to SSH private key (only used if use_os_login=False)
+        password: SSH password (only used if use_os_login=False)
         port: SSH port
+        use_os_login: Use Google Cloud OS Login for authentication (defaults to True)
+        project_id: GCP project ID (optional, auto-detected if not provided)
 
     Returns:
         Installation result with status and command output
@@ -99,7 +123,9 @@ async def ssh_install_package(
         username=username,
         private_key_path=private_key_path,
         password=password,
-        port=port
+        port=port,
+        use_os_login=use_os_login,
+        project_id=project_id
     )
 
 
@@ -111,19 +137,26 @@ async def ssh_run_script(
     username: str | None = None,
     private_key_path: str | None = None,
     password: str | None = None,
-    port: int | None = None
+    port: int | None = None,
+    use_os_login: bool = True,
+    project_id: str | None = None
 ):
     """
     Run a script on a remote host via SSH.
+
+    Uses Google Cloud OS Login by default for IAM-based authentication.
+    Set use_os_login=False to use traditional SSH key/password authentication.
 
     Args:
         host: Hostname or IP address
         script_content: Content of the script to execute
         interpreter: Script interpreter - supported: bash, sh, python, python3
-        username: SSH username
-        private_key_path: Path to SSH private key
-        password: SSH password
+        username: SSH username (only used if use_os_login=False)
+        private_key_path: Path to SSH private key (only used if use_os_login=False)
+        password: SSH password (only used if use_os_login=False)
         port: SSH port
+        use_os_login: Use Google Cloud OS Login for authentication (defaults to True)
+        project_id: GCP project ID (optional, auto-detected if not provided)
 
     Returns:
         Script execution result with stdout, stderr, and exit code
@@ -135,7 +168,9 @@ async def ssh_run_script(
         username=username,
         private_key_path=private_key_path,
         password=password,
-        port=port
+        port=port,
+        use_os_login=use_os_login,
+        project_id=project_id
     )
 
 

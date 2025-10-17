@@ -2,14 +2,16 @@
 SSH Client Utilities
 
 Provides utilities for creating and managing SSH connections.
+Supports both traditional SSH key authentication and GCP OS Login for IAM-based access.
 """
 
 import paramiko
-from typing import Optional
+from typing import Optional, Tuple
 from pathlib import Path
 
 from ..config import settings
 from .logger import get_logger
+from .oslogin_client import create_oslogin_ssh_credentials, OSLoginClient
 
 logger = get_logger(__name__)
 
@@ -133,3 +135,80 @@ def execute_command(
         "stderr": stderr_text,
         "exit_code": exit_code
     }
+
+
+def create_ssh_client_with_oslogin(
+    host: str,
+    port: int | None = None,
+    timeout: int | None = None,
+    project_id: str | None = None,
+    key_expiration_seconds: int = 300
+) -> Tuple[paramiko.SSHClient, Path]:
+    """
+    Create an SSH client connection using Google Cloud OS Login for authentication.
+
+    This function:
+    1. Generates a temporary SSH key pair
+    2. Imports the public key via OS Login API
+    3. Retrieves the service account's POSIX username
+    4. Creates an SSH connection using the temporary credentials
+
+    Args:
+        host: Hostname or IP address to connect to
+        port: SSH port (defaults to settings.ssh_default_port)
+        timeout: Connection timeout in seconds (defaults to settings.ssh_timeout)
+        project_id: GCP project ID (optional, will be auto-detected)
+        key_expiration_seconds: SSH key expiration time in seconds (default: 300)
+
+    Returns:
+        Tuple of (connected SSHClient instance, temp_dir_path)
+        Note: Caller MUST cleanup temp_dir_path using OSLoginClient.cleanup_ssh_keys()
+
+    Raises:
+        RuntimeError: If OS Login credential creation or SSH connection fails
+        paramiko.SSHException: If SSH connection fails
+        socket.error: If network connection fails
+
+    Example:
+        client, temp_dir = create_ssh_client_with_oslogin(host="34.123.45.67")
+        try:
+            result = execute_command(client, "whoami")
+            print(result["stdout"])
+        finally:
+            client.close()
+            OSLoginClient.cleanup_ssh_keys(temp_dir)
+    """
+    port = port or settings.ssh_default_port
+    timeout = timeout or settings.ssh_timeout
+
+    logger.info(f"Creating OS Login SSH connection to {host}:{port}")
+
+    # Create OS Login credentials (temporary SSH key + username)
+    try:
+        username, private_key_path, temp_dir = create_oslogin_ssh_credentials(
+            project_id=project_id,
+            expiration_seconds=key_expiration_seconds
+        )
+    except Exception as e:
+        logger.error(f"Failed to create OS Login credentials: {str(e)}")
+        raise RuntimeError(f"Failed to create OS Login credentials: {str(e)}")
+
+    # Create SSH client using the temporary credentials
+    try:
+        client = create_ssh_client(
+            host=host,
+            username=username,
+            private_key_path=private_key_path,
+            port=port,
+            timeout=timeout
+        )
+
+        logger.info(f"Successfully connected to {host} using OS Login as {username}")
+
+        return client, temp_dir
+
+    except Exception as e:
+        logger.error(f"Failed to create SSH connection with OS Login: {str(e)}")
+        # Cleanup temp keys on failure
+        OSLoginClient.cleanup_ssh_keys(temp_dir)
+        raise

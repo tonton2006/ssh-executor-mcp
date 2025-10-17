@@ -5,6 +5,10 @@ uvicorn[standard]>=0.30.0
 # SSH client library
 paramiko>=3.4.0
 
+# Google Cloud OS Login for IAM-based SSH access
+google-cloud-os-login>=2.14.0
+google-auth>=2.34.0
+
 # Configuration and environment management
 python-dotenv>=1.0.0
 pydantic>=2.8.0

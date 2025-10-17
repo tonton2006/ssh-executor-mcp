@@ -13,6 +13,8 @@ SSH Executor is a Model Context Protocol (MCP) server built with FastMCP for exe
 **Region**: us-central1
 **Access**: Unauthenticated (public)
 
+> **Note for Team Members**: The deployment information above is specific to the original author's GCP project. When using this as a template, you'll run the server locally during development (`python -m mcp_server.main`) and can optionally deploy to your own GCP project by changing the `--project` flag in deployment commands. For local development, you don't need any GCP project at all.
+
 ## Development Environment Setup
 
 ### Initial Setup
